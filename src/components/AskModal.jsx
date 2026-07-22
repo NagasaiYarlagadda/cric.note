@@ -1,44 +1,20 @@
 import { useState } from 'react'
-import { askAboutNotes, hasApiKey } from '../lib/ai.js'
-
-// Build a compact context string from all notes for grounding.
-function buildContext(notes) {
-  return notes
-    .slice()
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, 50)
-    .map((n) => `# ${n.title || 'Untitled'}\n${n.body}`)
-    .join('\n\n---\n\n')
-    .slice(0, 12000)
-}
+import { askAboutNotes } from '../lib/ai.js'
 
 export default function AskModal({ notes, onClose }) {
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState('')
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function handleAsk() {
+  function handleAsk() {
     setError('')
-    if (!hasApiKey()) {
-      setError('No OpenAI API key set. Open Settings (⚙) and paste your key.')
-      return
-    }
+    setAnswer('')
     if (!question.trim()) return
     if (notes.length === 0) {
       setError('You have no notes yet.')
       return
     }
-    setBusy(true)
-    setAnswer('')
-    try {
-      const res = await askAboutNotes(question.trim(), buildContext(notes))
-      setAnswer(res)
-    } catch (e) {
-      setError(e.message || String(e))
-    } finally {
-      setBusy(false)
-    }
+    setAnswer(askAboutNotes(question.trim(), notes))
   }
 
   return (
@@ -60,9 +36,9 @@ export default function AskModal({ notes, onClose }) {
         />
 
         <div className="modal-actions">
-          <small className="hint">⌘/Ctrl + Enter to ask</small>
-          <button className="primary" disabled={busy} onClick={handleAsk}>
-            {busy ? 'Thinking…' : 'Ask'}
+          <small className="hint">Searches your notes on-device · ⌘/Ctrl + Enter</small>
+          <button className="primary" onClick={handleAsk}>
+            Ask
           </button>
         </div>
 

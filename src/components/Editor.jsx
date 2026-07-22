@@ -1,57 +1,38 @@
 import { useState } from 'react'
-import { summarize, improve, autoTitleAndTags, hasApiKey } from '../lib/ai.js'
+import { summarize, improve, autoTitleAndTags } from '../lib/ai.js'
 
 export default function Editor({ note, onUpdate, onBack }) {
-  const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [summary, setSummary] = useState('')
 
-  async function run(label, fn) {
-    setError('')
-    setBusy(label)
-    try {
-      await fn()
-    } catch (e) {
-      setError(e.message || String(e))
-    } finally {
-      setBusy('')
-    }
-  }
-
   function guard() {
-    if (!hasApiKey()) {
-      setError('No OpenAI API key set. Open Settings (⚙) and paste your key.')
-      return false
-    }
     if (!note.body.trim()) {
       setError('Write something first.')
       return false
     }
+    setError('')
     return true
   }
 
-  const onSummarize = () =>
-    guard() &&
-    run('summarize', async () => {
-      setSummary(await summarize(note.body))
-    })
+  function onSummarize() {
+    if (!guard()) return
+    setSummary(summarize(note.body))
+  }
 
-  const onImprove = () =>
-    guard() &&
-    run('improve', async () => {
-      const rewritten = await improve(note.body)
-      if (rewritten) onUpdate({ body: rewritten })
-    })
+  function onImprove() {
+    if (!guard()) return
+    const rewritten = improve(note.body)
+    if (rewritten) onUpdate({ body: rewritten })
+  }
 
-  const onAutoTag = () =>
-    guard() &&
-    run('autotag', async () => {
-      const { title, tags } = await autoTitleAndTags(note.body)
-      const patch = {}
-      if (title) patch.title = title
-      if (tags.length) patch.tags = tags
-      if (Object.keys(patch).length) onUpdate(patch)
-    })
+  function onAutoTag() {
+    if (!guard()) return
+    const { title, tags } = autoTitleAndTags(note.body)
+    const patch = {}
+    if (title) patch.title = title
+    if (tags.length) patch.tags = tags
+    if (Object.keys(patch).length) onUpdate(patch)
+  }
 
   return (
     <div className="editor">
@@ -68,15 +49,9 @@ export default function Editor({ note, onUpdate, onBack }) {
       </div>
 
       <div className="ai-bar">
-        <button disabled={!!busy} onClick={onSummarize}>
-          {busy === 'summarize' ? '…' : '✦ Summarize'}
-        </button>
-        <button disabled={!!busy} onClick={onImprove}>
-          {busy === 'improve' ? '…' : '✦ Improve'}
-        </button>
-        <button disabled={!!busy} onClick={onAutoTag}>
-          {busy === 'autotag' ? '…' : '✦ Auto title & tags'}
-        </button>
+        <button onClick={onSummarize}>✦ Summarize</button>
+        <button onClick={onImprove}>✦ Improve</button>
+        <button onClick={onAutoTag}>✦ Auto title & tags</button>
       </div>
 
       {error && <div className="error-banner">{error}</div>}
